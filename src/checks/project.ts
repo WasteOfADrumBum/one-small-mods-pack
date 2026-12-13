@@ -15,9 +15,9 @@ import type { Check, PackageManager } from '../../mods/qa-gate/hooks/scripts'
 import type { ModspackConfig } from '../core/config'
 import { matchesAny, readText, sourceFiles } from '../core/files'
 import { PACKAGE_ROOT } from '../core/paths'
-import { gateStatus } from '../core/report'
+import { gateStatus, mask } from '../core/report'
 import type { CheckResult, Finding, GateResult } from '../core/report'
-import { fingerprint } from './secrets'
+import { fingerprint, secretHits } from './secrets'
 
 const readPackage = (dir: string): Record<string, any> | undefined => {
   try {
@@ -25,6 +25,20 @@ const readPackage = (dir: string): Record<string, any> | undefined => {
   } catch {
     return undefined
   }
+}
+
+// Script output lands in the report, which promises no secrets: mask every secret-rule match.
+function maskSecrets(text: string): string {
+  let out = ''
+  let at = 0
+  for (const hit of secretHits(text)) {
+    const end = hit.index + hit.value.length
+    if (end <= at) continue
+    const start = Math.max(hit.index, at)
+    out += text.slice(at, start) + mask(text.slice(start, end))
+    at = end
+  }
+  return out + text.slice(at)
 }
 
 const notApplicable = (name: string, why: string): CheckResult => ({ name, status: 'SKIPPED', summary: `not applicable: ${why}`, required: false })
@@ -77,7 +91,7 @@ export function qualityGate(dir: string, config: ModspackConfig): GateResult {
     } else if (ran.status === 0) {
       checks.push({ name, status: 'PASS', summary: `${entry.script} passed in ${seconds}s`, required: true, command })
     } else {
-      checks.push({ name, status: 'FAIL', summary: `${entry.script} exited ${ran.status} in ${seconds}s`, required: true, command, details: tail(`${ran.stdout}\n${ran.stderr}`, 25, 2000).split('\n') })
+      checks.push({ name, status: 'FAIL', summary: `${entry.script} exited ${ran.status} in ${seconds}s`, required: true, command, details: tail(maskSecrets(`${ran.stdout}\n${ran.stderr}`), 25, 2000).split('\n') })
     }
   }
   return { gate: 'quality', status: gateStatus(checks), checks }

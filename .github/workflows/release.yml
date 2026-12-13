@@ -191,8 +191,10 @@ jobs:
           ref: ${{ inputs.candidate_sha }}
 
       - name: Manual acceptance is recorded at the candidate
+        env:
+          VERSION: ${{ inputs.version }}
         run: |
-          f=release/2.0.0/manual-acceptance.md
+          f="release/$VERSION/manual-acceptance.md"
           test -f "$f" || { echo "::error::$f missing"; exit 1; }
           if grep -nE '\|\s*(PENDING|FAIL)\s*\|' "$f"; then echo "::error::manual acceptance has PENDING or FAIL rows"; exit 1; fi
           grep -Eq '^Owner sign-off: [^<_].+ on [0-9]{4}-[0-9]{2}-[0-9]{2}' "$f" || { echo "::error::no owner sign-off line in $f"; exit 1; }
