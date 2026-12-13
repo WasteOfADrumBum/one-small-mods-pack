@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 
 import { main } from '../dist/lib.mjs'
 import { ROOT, project, cli } from './helpers.mjs'
@@ -133,6 +134,27 @@ test('init: preserves existing instructions, is idempotent, and uninstall restor
     assert.deepEqual(snapshot(p.dir), original)
   } finally {
     p.cleanup()
+  }
+})
+
+test('uninstall: a manifest naming paths outside the project is treated as absent and nothing outside is touched', async () => {
+  const outside = project({ 'victim.txt': 'keep me\n' })
+  const p = project()
+  try {
+    const victim = path.join(outside.dir, 'victim.txt')
+    const sha256 = createHash('sha256').update('keep me\n').digest('hex')
+    for (const rel of [path.relative(p.dir, victim).split(path.sep).join('/'), victim]) {
+      const manifest = { version: 1, package: 'one-small-modspack', installedWith: '2.0.0', platforms: [], files: { [rel]: { sha256 } }, blocks: {}, merges: {} }
+      mkdirSync(path.join(p.dir, '.modspack'), { recursive: true })
+      writeFileSync(path.join(p.dir, '.modspack/manifest.json'), JSON.stringify(manifest))
+      const un = await cli(['uninstall', '--yes'], p.dir)
+      assert.equal(un.code, 0, un.err)
+      assert.match(un.out, /Nothing to uninstall/)
+      assert.equal(read(outside.dir, 'victim.txt'), 'keep me\n', `${rel} must not be removed`)
+    }
+  } finally {
+    p.cleanup()
+    outside.cleanup()
   }
 })
 
@@ -351,6 +373,21 @@ test('check: runs the scripts that exist; a missing required script is BLOCKED, 
     assert.equal(required.code, 3, 'a required check that cannot run exits 3 even in advisory mode')
     const gate = JSON.parse(required.out).gates[0]
     assert.equal(gate.checks.find(c => c.name === 'typecheck').status, 'BLOCKED')
+  } finally {
+    p.cleanup()
+  }
+})
+
+test('check: secrets in failing script output are masked in the report details', async () => {
+  const token = 'ghp_' + 'Zq8Lw2Nf5Rt7Yp1Kd4Hs9Vb3Xm6Jc0Ge2Ua5'
+  const p = project({ 'package.json': pkgJson({ test: `node -e "console.error('auth ${token} failed'); process.exit(1)"` }) }, { git: true })
+  try {
+    const run = await cli(['check', '--json'], p.dir)
+    const failed = JSON.parse(run.out).gates[0].checks.find(c => c.name === 'test')
+    assert.equal(failed.status, 'FAIL')
+    const details = failed.details.join('\n')
+    assert.ok(!details.includes(token), 'the token must not reach the report')
+    assert.match(details, /auth \[masked, 40 chars\] failed/)
   } finally {
     p.cleanup()
   }

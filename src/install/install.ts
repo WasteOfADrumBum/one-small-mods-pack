@@ -35,14 +35,24 @@ export type Action =
 
 export const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
 
+// A manifest path must stay inside the project: relative, with no '..' segment.
+const isSafeRel = (rel: string) =>
+  rel !== '' && !path.posix.isAbsolute(rel) && !path.win32.isAbsolute(rel) && !rel.split(/[\\/]/).includes('..')
+
 export function readManifest(dir: string): Manifest | undefined {
   const file = path.join(dir, MANIFEST)
   if (!existsSync(file)) return undefined
+  let manifest: Manifest
   try {
-    return JSON.parse(readFileSync(file, 'utf8')) as Manifest
+    manifest = JSON.parse(readFileSync(file, 'utf8')) as Manifest
   } catch {
     return undefined
   }
+  // A tampered manifest could point uninstall at files outside the project; treat it as absent.
+  for (const section of [manifest?.files, manifest?.blocks, manifest?.merges]) {
+    if (section && typeof section === 'object' && !Object.keys(section).every(isSafeRel)) return undefined
+  }
+  return manifest
 }
 
 const readIf = (file: string) => (existsSync(file) ? readFileSync(file, 'utf8') : undefined)
