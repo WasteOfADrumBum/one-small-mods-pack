@@ -32,7 +32,7 @@ jobs:
           tar -xzf gitleaks.tgz -C bin gitleaks
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - name: gitleaks (secrets in the full git history)
-        run: gitleaks git --no-banner --redact --exit-code 1 .
+        run: gitleaks git --no-banner --redact --verbose --exit-code 1 .
       - run: npm ci
       - run: npm run build
       - name: modspack security on itself (tree and history)
