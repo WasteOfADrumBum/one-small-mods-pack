@@ -32,6 +32,17 @@ const looksLikeSecretValue = (value: string): boolean => {
 const SECRET_NAME =
   String.raw`[A-Za-z0-9_.-]{0,40}(?:secret|passw(?:or)?d|pwd|token|api[_-]?key|apikey|access[_-]?key|private[_-]?key|client[_-]?secret|auth[_-]?key|credential|session[_-]?key|signing[_-]?key)[A-Za-z0-9_.-]{0,40}`
 
+/**
+ * Values that announce themselves as placeholders or documentation examples
+ * (AWS's AKIAIOSFODNN7EXAMPLE, sk_test_ keys, xxxx, <your-token>). One list,
+ * used by the pre-write hooks and by `modspack security`, so a value the hook
+ * lets through as a placeholder is never reported as a confirmed secret in CI.
+ */
+export const PLACEHOLDER_SECRET =
+  /example|sample|dummy|fake|placeholder|changeme|your[_-]?(?:api|secret|token|key)|x{6,}|\*{4,}|<[^>]+>|^test|_test_|testtest|0{12,}|1234567890abcdef|redacted/i
+
+export const isPlaceholderSecret = (value: string): boolean => PLACEHOLDER_SECRET.test(value)
+
 export const BUILTIN_RULES: readonly SecretRule[] = [
   {
     name: 'private-key',

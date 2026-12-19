@@ -13,6 +13,7 @@ import path from 'node:path'
 import { findViolations, explain } from '../../mods/design-guardrail/hooks/scan'
 import { parseTokens } from '../../mods/design-guardrail/hooks/tokens'
 import { findPrivacy, isFixturePath, maskValue } from '../../mods/privacy-guard/hooks/privacy'
+import { isPlaceholderSecret } from '../../mods/secret-scrubber/hooks/patterns'
 import { secretHits } from '../checks/secrets'
 import { loadConfig } from '../core/config'
 import type { Platform } from '../core/config'
@@ -24,7 +25,6 @@ const SHELL_TOOL = /bash|shell|exec|terminal|command|run_in/i
 const PATH_KEYS = ['file_path', 'filePath', 'path', 'file', 'target_file', 'filename']
 const OLD_KEYS = /^(old|prev|original)/i
 const SPECIFIC_SECRET = new Set(['private-key', 'aws-secret-access-key', 'github-token', 'google-api-key', 'google-oauth-token', 'google-client-secret', 'aws-access-key-id', 'vercel-token', 'slack-token', 'stripe-key', 'anthropic-key', 'openai-key'])
-const PLACEHOLDER = /example|sample|dummy|fake|placeholder|changeme|x{6,}|\*{4,}|<[^>]+>|redacted|_test_/i
 const UI_FILE = /\.(css|scss|sass|less|tsx|jsx|vue|html|svelte|astro)$/i
 
 type Json = Record<string, unknown>
@@ -67,7 +67,7 @@ export function decide(payload: unknown, cwd: string): HookDecision {
 
   if (config.guards.security) {
     for (const hit of secretHits(call.added)) {
-      if (SPECIFIC_SECRET.has(hit.rule) && !PLACEHOLDER.test(hit.value)) problems.push(`a ${hit.rule} ${mask(hit.value)} (credential format). Load it from the environment instead and rotate it if it is real.`)
+      if (SPECIFIC_SECRET.has(hit.rule) && !isPlaceholderSecret(hit.value)) problems.push(`a ${hit.rule} ${mask(hit.value)} (credential format). Load it from the environment instead and rotate it if it is real.`)
     }
   }
   if (config.guards.privacy) {

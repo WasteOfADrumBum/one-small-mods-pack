@@ -1,5 +1,32 @@
 # Changelog
 
+## 2.0.1 (unreleased)
+
+Found by running `modspack security` and `modspack privacy` against the maintainer's own eleven repositories: every high finding was a false positive, and one real exposure was missed. After these fixes the security scan reports no false positives on any of them.
+
+### Fixed
+- Security, CI workflows: `workflow-script-injection` read `${{ github.event.pull_request.number || github.ref }}` as one untrusted path (a number and a trusted ref), and flagged expressions anywhere in the file, such as `concurrency: group:`. Each `github.` path inside an expression is now judged on its own, and only values of `run:` and `script:` (inline or block) count as injection. An untrusted value elsewhere (a `with:` input) is reported as `workflow-untrusted-expression`, low and possible, because it is only dangerous if the action evaluates it.
+- Security, secrets: the reported position of a grouped match pointed at the first equal text, so `postgres://postgres:postgres@localhost` reported the scheme. Matches now use the group's own offset.
+- Security, secrets: a connection URL whose host is `localhost`, a loopback address, `host.docker.internal` or a CI service container (`@db:5432`) is reported as a throwaway test login (low, possible) instead of a high finding that says to rotate it and purge history.
+- Security, secrets: a tracked env file holding only plain settings (`VITE_API_URL=` in `.env.test`) is low; one with any value under a secret-like name, however short, stays high.
+- Security and hooks share one placeholder list (`isPlaceholderSecret` in `secret-scrubber`), so a value the pre-write hook lets through as an example is never reported as a confirmed secret in CI.
+- Docs: `docs/release-verification.md` no longer writes out the synthetic AWS key used as a hook positive control; this repository's `modspack.config.json` dismisses the copy left in git history, with its reason.
+- `init` and `uninstall` refuse to write or delete through a symbolic link anywhere on the target path (a symlinked `AGENTS.md` or `.github/` could point outside the project); the preview reports it as a conflict.
+- `init --ci`: the workflow pins actions to full commit SHAs, does not keep credentials in `.git`, caches npm and cancels superseded pull request runs.
+
+### Added
+- Privacy: `cloud-file-id` finds Google Drive, Docs and Sheets file and folder IDs in links and beside labels like `sheetId` or `folderId`. Medium by default; high when the line, or a comment directly above it, mentions money, health or identity. Placeholder IDs are informational.
+- This repository's CI runs gitleaks over the full git history, like the other One Small projects.
+
+### Mod versions
+Claude Code updates an installed plugin only when its version changes.
+- `design-guardrail` 0.1.1
+- `qa-gate` 0.1.1
+- `secret-scrubber` 0.1.2
+- `wcag-enforcer` 0.1.1
+- `privacy-guard` 2.0.1
+- `modspack-agents` 2.0.0
+
 ## 2.0.0 (2026-11-11)
 
 ### Added

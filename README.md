@@ -1,6 +1,6 @@
 # One Small ModsPack
 
-> **2.0 (unreleased draft).** Version 2.0 grows this repository from four Claude Code mods into a vendor-neutral toolkit. The original `guardrail-mods` marketplace and its four mods are unchanged. Documentation: [`docs/`](docs) and the generated site (`npm run site`, output in `site/dist`).
+> Published on npm as [`one-small-modspack`](https://www.npmjs.com/package/one-small-modspack). Version 2.0 grew this repository from four Claude Code mods into a vendor-neutral toolkit. The original `guardrail-mods` marketplace and its four mods are unchanged. Documentation: [`docs/`](docs) and the generated site (`npm run site`, output in `site/dist`).
 
 One set of **agents**, **skills** and **guards** for Claude Code, OpenAI Codex, GitHub Copilot and Gemini CLI, plus the `modspack` command line tool that runs the same deterministic checks in CI with no AI model, no telemetry and no network (the dependency audit is opt-in).
 

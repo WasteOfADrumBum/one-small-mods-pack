@@ -125,7 +125,7 @@ export function securityGate(dir: string, config: ModspackConfig, options: ScanO
     if ('text' in read) tree.push(...secretFindings(read.text, file))
     else if (read.skipped !== 'binary') skipped += 1
   }
-  tree.push(...trackedEnvFindings(source.source === 'git' ? source.files : []))
+  tree.push(...trackedEnvFindings(source.source === 'git' ? source.files : [], dir))
   const secrets = judged('secrets', applyDispositions(dedupe(tree), config), failOn, `secrets in ${source.files.length} files`, {
     details: [skipped > 0 ? `${skipped} file(s) over 1 MB or unreadable were not scanned` : '', source.truncated ? 'file limit reached: scan is partial' : ''].filter(Boolean),
   })

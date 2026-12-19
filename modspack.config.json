@@ -23,5 +23,14 @@
       "accessibility",
       "package"
     ]
+  },
+  "security": {
+    "accepted": [
+      {
+        "fingerprint": "3d277cf5d6fbf6b8",
+        "kind": "false-positive",
+        "reason": "Synthetic AKIA positive-control key written into docs/release-verification.md during the 2026-10-22 hook verification. It was never an AWS credential; 2.0.1 removed it from the current docs, and this entry silences the copy left in git history."
+      }
+    ]
   }
 }

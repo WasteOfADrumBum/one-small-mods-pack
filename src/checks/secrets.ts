@@ -3,9 +3,10 @@
 // and CI's detection agree on what a secret is.
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
-import { BUILTIN_RULES } from '../../mods/secret-scrubber/hooks/patterns'
+import { BUILTIN_RULES, isPlaceholderSecret } from '../../mods/secret-scrubber/hooks/patterns'
 import type { SecretRule } from '../../mods/secret-scrubber/hooks/patterns'
 import { isFixturePath } from '../../mods/privacy-guard/hooks/privacy'
 import { lineOf } from '../core/files'
@@ -36,8 +37,15 @@ const SPECIFIC = new Set(['private-key', 'aws-secret-access-key', 'github-token'
 
 const STEP_DOWN: Record<Severity, Severity> = { critical: 'high', high: 'medium', medium: 'low', low: 'info', info: 'info' }
 
-// Values that announce themselves as placeholders or documentation examples.
-const SYNTHETIC = /example|sample|dummy|fake|placeholder|changeme|your[_-]?(?:api|secret|token|key)|x{6,}|\*{4,}|<[^>]+>|^test|_test_|testtest|0{12,}|1234567890abcdef|redacted/i
+// A connection URL whose host is this machine or a CI service container
+// (postgres://postgres:postgres@localhost, @db:5432): a throwaway test login,
+// not a credential that reaches anything outside the job.
+const LOCAL_HOST = /^@(?:localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|\[::1\]|host\.docker\.internal|[a-z][a-z0-9_-]*)(?=[:/?,;\s"'`)\]]|$)/i
+
+/** True when a url-credentials hit at `index` points at a local or service-container host. */
+export function isLocalCredential(text: string, hit: { rule: string; value: string; index: number }): boolean {
+  return hit.rule === 'url-credentials' && LOCAL_HOST.test(text.slice(hit.index + hit.value.length, hit.index + hit.value.length + 80))
+}
 
 /** Shannon entropy in bits per character: random keys score high, words and paths low. */
 export function entropy(value: string): number {
@@ -61,15 +69,19 @@ type Hit = { rule: string; value: string; index: number }
 export function secretHits(text: string, rules: readonly SecretRule[] = BUILTIN_RULES): Hit[] {
   const hits: Hit[] = []
   for (const rule of rules) {
-    const pattern = new RegExp(rule.pattern.source, rule.pattern.flags.includes('g') ? rule.pattern.flags : rule.pattern.flags + 'g')
+    // 'd' gives each group's own offset: indexOf(value) in the match finds the first equal
+    // text, which for postgres://postgres:postgres@host is the scheme, not the password.
+    const flags = new Set([...rule.pattern.flags, 'g', 'd'])
+    const pattern = new RegExp(rule.pattern.source, [...flags].join(''))
     for (const match of text.matchAll(pattern)) {
       const groups = match.slice(1)
-      const value =
-        rule.group === -1 ? groups.slice(1, 4).find(g => g !== undefined) : rule.group ? groups[rule.group - 1] : match[0]
-      if (value === undefined || value === '') continue
+      const slot = rule.group === -1 ? [2, 3, 4].find(g => match[g] !== undefined) : rule.group ? rule.group : 0
+      const value = slot === undefined ? undefined : slot === 0 ? match[0] : groups[slot - 1]
+      if (value === undefined || value === '' || slot === undefined) continue
       if (rule.accept !== undefined && !rule.accept(value)) continue
       if (rule.name === 'generic-secret' && NOT_A_CREDENTIAL.test(value)) continue
-      hits.push({ rule: rule.name, value, index: (match.index ?? 0) + match[0].indexOf(value) })
+      const index = match.indices?.[slot]?.[0] ?? (match.index ?? 0) + match[0].indexOf(value)
+      hits.push({ rule: rule.name, value, index })
     }
   }
   // The same value can match two rules (a Stripe key as a generic secret): keep the most specific.
@@ -87,7 +99,8 @@ export function secretFindings(text: string, where: string, category = 'secrets'
   const filePath = where.includes(':') ? where.slice(where.indexOf(':') + 1) : where
   const fixture = isFixturePath(filePath)
   return secretHits(text).map(hit => {
-    const synthetic = SYNTHETIC.test(hit.value) || /\b(sk|rk)_test_/.test(hit.value)
+    const synthetic = isPlaceholderSecret(hit.value) || /\b(sk|rk)_test_/.test(hit.value)
+    const local = !synthetic && isLocalCredential(text, hit)
     let severity = SEVERITY[hit.rule] ?? 'medium'
     let confidence: Confidence = SPECIFIC.has(hit.rule) ? 'confirmed' : 'likely'
     let note = ''
@@ -100,6 +113,10 @@ export function secretFindings(text: string, where: string, category = 'secrets'
       severity = 'low'
       confidence = 'possible'
       note = ' It looks like a placeholder or test value.'
+    } else if (local) {
+      severity = 'low'
+      confidence = 'possible'
+      note = ' Its host is this machine or a CI service container, so it is most likely a throwaway test login.'
     } else if (fixture) {
       severity = STEP_DOWN[severity]
       confidence = 'likely'
@@ -118,7 +135,9 @@ export function secretFindings(text: string, where: string, category = 'secrets'
       line,
       evidence: `${hit.rule} ${mask(hit.value)}`,
       explanation: `A value matching the ${hit.rule} rule is committed.${note}`,
-      remediation: confidence === 'possible' && !synthetic
+      remediation: local
+        ? 'Nothing to do if it only reaches a local or CI test database. Never reuse these credentials for a real server.'
+        : confidence === 'possible' && !synthetic
         ? 'Check whether it is a real credential. If it is, rotate it and load it from the environment instead; if not, nothing to do (dismiss it in security.accepted to silence it).'
         : synthetic
         ? 'If it is a placeholder, make that obvious (EXAMPLE, xxxx) or assemble it from parts in tests; otherwise treat it as real.'
@@ -181,21 +200,44 @@ export function historyFindings(dir: string, maxCommits: number, excluded: (file
 /** `.env` files that git tracks, which is where most committed secrets come from. */
 export const ENV_FILE = /(^|\/)\.env(\.(?!example$|sample$|template$|dist$|defaults$)[\w.-]+)?$/
 
-export function trackedEnvFindings(files: readonly string[]): Finding[] {
+const ENV_SECRET_NAME = /secret|passw|pwd|token|api[_-]?key|apikey|access[_-]?key|private[_-]?key|credential|auth|session[_-]?key|signing[_-]?key|dsn/i
+
+export function trackedEnvFindings(files: readonly string[], dir?: string): Finding[] {
   return files.filter(f => ENV_FILE.test(f)).map(file => {
     const fp = fingerprint('tracked-env-file', file, file)
+    // An env file of plain settings (VITE_API_URL=http://localhost:3000 in .env.test) exposes nothing;
+    // one with a value that looks like a credential is still treated as fully exposed.
+    let text: string | undefined
+    if (dir !== undefined) {
+      try {
+        text = readFileSync(path.join(dir, file), 'utf8')
+      } catch {
+        text = undefined
+      }
+    }
+    const credentials = text === undefined ? undefined : secretHits(text).filter(h => !isPlaceholderSecret(h.value) && !isLocalCredential(text!, h))
+    // In an env file any value under a secret-like name counts, however short (DB_PASSWORD=x).
+    const named = text !== undefined && text.split('\n').some(line => {
+      const kv = /^\s*(?:export\s+)?([A-Za-z_][\w.-]*)\s*=\s*["']?([^"'#\s]*)/.exec(line)
+      return kv !== null && ENV_SECRET_NAME.test(kv[1] ?? '') && (kv[2] ?? '') !== '' && !isPlaceholderSecret(kv[2] ?? '')
+    })
+    const clean = credentials !== undefined && credentials.length === 0 && !named
     return {
       id: `SEC-tracked-env-${fp.slice(0, 8)}`,
       fingerprint: fp,
       category: 'secrets',
       rule: 'tracked-env-file',
-      severity: 'high',
+      severity: clean ? 'low' : 'high',
       confidence: 'confirmed',
       path: file,
       evidence: `${path.basename(file)} is committed (values not shown)`,
-      explanation: 'An environment file is in the repository. Every value in it should be treated as exposed.',
-      remediation: 'Remove it from git (git rm --cached), add it to .gitignore, commit a .env.example with placeholder values, and rotate the real values.',
-      validation: 'git ls-files lists it.',
+      explanation: clean
+        ? 'An environment file is in the repository, but none of its values matches a secret rule. Check it holds only settings meant to be public.'
+        : 'An environment file is in the repository. Every value in it should be treated as exposed.',
+      remediation: clean
+        ? 'Nothing to do if every value is a public setting. Keep secrets out of it; ModsPack will flag one the moment it appears.'
+        : 'Remove it from git (git rm --cached), add it to .gitignore, commit a .env.example with placeholder values, and rotate the real values.',
+      validation: clean ? 'git ls-files lists it; its values were scanned with the secret rules and none matched.' : 'git ls-files lists it.',
       disposition: 'open',
     }
   })

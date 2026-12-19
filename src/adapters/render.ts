@@ -159,9 +159,12 @@ export function copilotHooksFile(): OutFile {
 
 // ---- CI ---------------------------------------------------------------------------------------
 
+// Actions are pinned to full commit SHAs (tag in a comment), so a moved tag cannot change what
+// runs, and Dependabot or Renovate can still update them. Credentials are not left in .git.
 export function ciWorkflow(): OutFile {
   const content = [
     '# Added by `modspack init --ci`. Runs the same deterministic checks as `modspack release-check`; no AI client or API key involved.',
+    '# While you introduce it, set "mode": "advisory" in modspack.config.json: the job then reports without failing.',
     'name: ModsPack release check',
     'on:',
     '  pull_request:',
@@ -169,23 +172,30 @@ export function ciWorkflow(): OutFile {
     '    branches: [main]',
     'permissions:',
     '  contents: read',
+    'concurrency:',
+    '  group: modspack-${{ github.event.pull_request.number || github.ref }}',
+    '  cancel-in-progress: ${{ github.event_name == \'pull_request\' }}',
     'jobs:',
     '  release-check:',
-    '    runs-on: ubuntu-latest',
+    '    runs-on: ubuntu-24.04',
+    '    timeout-minutes: 20',
     '    steps:',
-    '      - uses: actions/checkout@v4',
+    '      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1',
     '        with:',
     '          fetch-depth: 0',
-    '      - uses: actions/setup-node@v4',
+    '          persist-credentials: false',
+    '      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0',
     '        with:',
     '          node-version: 22',
+    '          cache: npm',
     '      - run: npm ci',
     '      - run: npx --no-install modspack release-check --write',
     '      - if: always()',
-    '        uses: actions/upload-artifact@v4',
+    '        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2',
     '        with:',
     '          name: modspack-reports',
     '          path: .modspack/reports',
+    '          if-no-files-found: ignore',
     '',
   ].join('\n')
   return { path: '.github/workflows/modspack.yml', content, kind: 'file' }

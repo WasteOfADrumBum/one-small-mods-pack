@@ -1,0 +1,13 @@
+# gitleaks settings: the default rules, plus an allowlist for values that are synthetic by design.
+title = "one-small-mods-pack"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Synthetic credentials this project uses to prove its own secret detection works"
+regexes = [
+  # Non-example AWS key ID written into docs/release-verification.md as the hook positive control
+  # (2026-10-22); never an AWS credential. Removed from the current docs in 2.0.1.
+  '''AKIAJ7Q2M4X9B5N3R6TW''',
+]

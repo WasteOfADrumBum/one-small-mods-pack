@@ -320,3 +320,92 @@ test('privacy: a named person beside a diagnosis is PHI; history scan finds remo
   }
 })
 
+
+// ---- 2.0.1: false positives found by running `modspack security` on the owner's own repositories ----
+
+test('2.0.1 workflows: only run: and script: values count as script injection; concurrency groups and PR numbers do not', async () => {
+  const workflow = [
+    'on: [pull_request]',
+    'permissions:',
+    '  contents: read',
+    'concurrency:',
+    '  group: ci-${{ github.event.pull_request.number || github.ref }}',
+    'jobs:',
+    '  x:',
+    '    runs-on: ubuntu-latest',
+    '    steps:',
+    '      - name: block script',
+    '        run: |',
+    '          echo start',
+    '          echo "${{ github.head_ref }}"',
+    '      - uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1',
+    '        with:',
+    '          label: ${{ github.event.pull_request.title }}',
+    '          script: |',
+    "            core.info('${{ github.event.comment.body }}')",
+  ].join('\n')
+  const p = project({ '.github/workflows/ci.yml': workflow }, { git: true })
+  try {
+    const findings = check(parse(await security(p.dir, '--no-history')), 'ci-workflows').findings
+    const byRule = rule => findings.filter(f => f.rule === rule).map(f => f.line)
+    assert.deepEqual(byRule('workflow-script-injection'), [13, 18])
+    assert.deepEqual(byRule('workflow-untrusted-expression'), [16])
+    assert.ok(findings.filter(f => f.rule === 'workflow-untrusted-expression').every(f => f.severity === 'low' && f.confidence === 'possible'))
+    assert.ok(!findings.some(f => f.line === 5), 'a concurrency group is never a script')
+  } finally {
+    p.cleanup()
+  }
+})
+
+test('2.0.1 secrets: a login for localhost or a CI service container is a test credential; a remote one is not', async () => {
+  const LOCAL = 'postgres://postgres:' + 'postgres@localhost:5432/app'
+  const SERVICE = 'postgresql://app:' + 'apppass1@db:5432/app'
+  const REMOTE = 'postgres://admin:' + 'Zq8Lw2Nf5Rt7@prod.example.net:5432/app'
+  const p = project({ 'scripts/e2e.mjs': `const a = "${LOCAL}"\nconst b = "${SERVICE}"\n`, 'src/db.ts': `export const url = "${REMOTE}"\n` }, { git: true })
+  try {
+    const findings = check(parse(await security(p.dir, '--no-history')), 'secrets').findings.filter(f => f.rule === 'url-credentials')
+    const local = findings.filter(f => f.path === 'scripts/e2e.mjs')
+    assert.equal(local.length, 2)
+    assert.ok(local.every(f => f.severity === 'low' && f.confidence === 'possible' && /test login/.test(f.explanation)))
+    assert.equal(local[0].line, 1)
+    const remote = findings.find(f => f.path === 'src/db.ts')
+    assert.equal(remote.severity, 'high')
+  } finally {
+    p.cleanup()
+  }
+})
+
+test('2.0.1 secrets: a tracked env file of plain settings is low; one with a secret-named value stays high', async () => {
+  const p = project({ 'client/.env.test': 'VITE_API_URL=http://localhost:3000\n', '.env': 'DB_PASSWORD=x\n' }, { git: true })
+  try {
+    const findings = check(parse(await security(p.dir, '--no-history')), 'secrets').findings.filter(f => f.rule === 'tracked-env-file')
+    assert.equal(findings.find(f => f.path === 'client/.env.test').severity, 'low')
+    assert.equal(findings.find(f => f.path === '.env').severity, 'high')
+  } finally {
+    p.cleanup()
+  }
+})
+
+test('2.0.1 privacy: Google Drive and Sheets IDs are found; beside money words they are high', async () => {
+  const SHEET = '17Pg' + 'daJg41rDKRJqWLj_GyhIPedyaA_OQZftyqnsR_5Y'
+  const FOLDER = '1Izt' + 'K9-y6uuh6QQEH3y927MlVjYXeMUgo'
+  const p = project({
+    'config.js': [
+      'window.CONFIG = {',
+      `  financeSheetId: "${SHEET}",`,
+      `  notes: "https://drive.google.com/drive/folders/${FOLDER}",`,
+      '  docId: "your-doc-id-goes-here-xxxxxxxxxx",',
+      '}',
+    ].join('\n'),
+  }, { git: true })
+  try {
+    const run = await cli(['privacy', '--dir', p.dir, '--json'], p.dir)
+    const findings = JSON.parse(run.out).gates[0].checks.find(c => c.name === 'personal-data').findings.filter(f => f.rule === 'cloud-file-id')
+    assert.equal(findings.find(f => f.line === 2).severity, 'high')
+    assert.equal(findings.find(f => f.line === 3).severity, 'medium')
+    assert.ok(!findings.some(f => f.line === 4 && (f.severity === 'high' || f.severity === 'medium')))
+    assert.ok(!run.out.includes(SHEET) && !run.out.includes(FOLDER), 'IDs are masked in the report')
+  } finally {
+    p.cleanup()
+  }
+})

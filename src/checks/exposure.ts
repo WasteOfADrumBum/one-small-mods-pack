@@ -12,7 +12,52 @@ function finding(rule: string, category: string, severity: Severity, confidence:
   return { id: `${category.toUpperCase().slice(0, 3)}-${rule}-${fp.slice(0, 8)}`, fingerprint: fp, category, rule, severity, confidence, path: where, line, evidence, explanation, remediation, validation, disposition: 'open' }
 }
 
-const UNTRUSTED_EXPR = /\$\{\{\s*github\.(event\.(issue|pull_request|comment|review|review_comment|discussion|head_commit|commits|pages)[^}]*\.(title|body|message|name|email|label|ref|head_ref|default_branch)|head_ref)\s*\}\}/
+// Context values an outsider can set: titles, bodies, messages, names, emails,
+// labels and branch names. Matched per `github.` path inside each ${{ }} so that
+// `github.event.pull_request.number || github.ref` (a number and a trusted ref)
+// is not read as one long untrusted path.
+const UNTRUSTED_PATH = /^github\.(?:head_ref|event\.(?:issue|pull_request|comment|review|review_comment|discussion|head_commit|commits|pages|workflow_run)(?:\.[\w*[\]'"-]+)*\.(?:title|body|message|name|email|label|ref|head_ref|default_branch|label|login))$/
+const EXPRESSION = /\$\{\{([^}]*)\}\}/g
+const CONTEXT_PATH = /\bgithub(?:\.[\w*-]+|\[[^\]]*\])+/g
+
+/** The untrusted context paths a line expands, if any. */
+export function untrustedExpressions(line: string): string[] {
+  const found: string[] = []
+  for (const expr of line.matchAll(EXPRESSION)) {
+    for (const ctx of (expr[1] ?? '').matchAll(CONTEXT_PATH)) {
+      const ref = ctx[0].replace(/\[['"]?([\w-]+)['"]?\]/g, '.$1')
+      if (UNTRUSTED_PATH.test(ref)) found.push(ref)
+    }
+  }
+  return found
+}
+
+/**
+ * Line numbers (0-based) that hold shell or script text: the value of a
+ * `run:` key, or of `script:` (actions/github-script), inline or as a block.
+ * Expressions anywhere else (with:, env:, concurrency:, if:) are not
+ * executed by a shell.
+ */
+export function scriptLines(lines: readonly string[]): Set<number> {
+  const out = new Set<number>()
+  let blockIndent = -1
+  lines.forEach((line, index) => {
+    const indent = line.length - line.trimStart().length
+    if (blockIndent >= 0) {
+      if (line.trim() === '' || indent > blockIndent) {
+        out.add(index)
+        return
+      }
+      blockIndent = -1
+    }
+    const key = /^(\s*)(?:-\s+)?(run|script)\s*:\s*(.*)$/.exec(line)
+    if (key === null) return
+    const value = (key[3] ?? '').trim()
+    if (/^[|>][-+0-9]*\s*(#.*)?$/.test(value)) blockIndent = (key[1] ?? '').length + (line.trimStart().startsWith('-') ? 2 : 0)
+    else if (value !== '') out.add(index)
+  })
+  return out
+}
 
 /** GitHub Actions workflow risks. */
 export function workflowFindings(dir: string, files: readonly string[]): Finding[] {
@@ -22,6 +67,7 @@ export function workflowFindings(dir: string, files: readonly string[]): Finding
     if (!('text' in read)) continue
     const lines = read.text.split('\n')
     const text = read.text
+    const scripts = scriptLines(lines)
     if (!/^permissions:/m.test(text)) {
       out.push(finding('workflow-no-permissions', 'ci', 'low', 'confirmed', file, undefined, 'no top-level permissions: block',
         'The GITHUB_TOKEN gets the repository default scope, which may be read-write.',
@@ -32,10 +78,15 @@ export function workflowFindings(dir: string, files: readonly string[]): Finding
       if (/permissions:\s*write-all/.test(line)) {
         out.push(finding('workflow-write-all', 'ci', 'medium', 'confirmed', file, n, 'permissions: write-all', 'Every job gets a token that can write to the repository.', 'Grant only the scopes each job needs.', 'Literal match.'))
       }
-      if (UNTRUSTED_EXPR.test(line)) {
+      const untrusted = untrustedExpressions(line)
+      if (untrusted.length > 0 && scripts.has(index)) {
         out.push(finding('workflow-script-injection', 'ci', 'high', 'likely', file, n, line.trim().slice(0, 120),
-          'Text an outsider controls (an issue title, PR body, branch name) is expanded into the workflow. In a run: step it becomes shell code.',
-          'Pass it through an environment variable (env: TITLE: ${{ github.event.issue.title }}) and quote "$TITLE" in the script.', 'Expression match; confirm it is inside a run: or script step.'))
+          `Text an outsider controls (${untrusted.join(', ')}) is expanded into a run: or script: step, where it becomes code.`,
+          'Pass it through an environment variable (env: TITLE: ${{ github.event.issue.title }}) and quote "$TITLE" in the script.', 'The expression is inside a run: or script: value.'))
+      } else if (untrusted.length > 0) {
+        out.push(finding('workflow-untrusted-expression', 'ci', 'low', 'possible', file, n, line.trim().slice(0, 120),
+          `Text an outsider controls (${untrusted.join(', ')}) is expanded outside a shell step. That is safe unless the action it is passed to evaluates it as code.`,
+          'If the action runs it as a script or command, pass it through env: instead.', 'The expression is not inside a run: or script: value.'))
       }
       const uses = /^\s*-?\s*uses:\s*([\w.-]+)\/([\w./-]+)@([\w.-]+)/.exec(line)
       if (uses !== null && !['actions', 'github'].includes(uses[1] ?? '') && !/^[0-9a-f]{40}$/.test(uses[3] ?? '')) {
