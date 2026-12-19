@@ -10,6 +10,8 @@ export type ContrastIssue = {
   ratio: number
   required: number
   isLargeText: boolean
+  /** The CSS selector of the rule block, when the pair came from one. */
+  selector?: string
 }
 
 type Rgba = [number, number, number, number]
@@ -83,6 +85,7 @@ export function contrastRatio(foreground: Rgba, background: Rgba, backdrop: Rgba
 }
 
 type Declaration = { property: string; value: string; line: number }
+type Block = { selector?: string; decls: Declaration[] }
 
 const lineAt = (text: string, index: number) => text.slice(0, index).split('\n').length
 
@@ -120,8 +123,8 @@ function resolve(value: string, vars: Map<string, string>, depth = 0): string {
 }
 
 /** The blocks of declarations in a file: CSS rule bodies, style="" attributes, JSX style objects. */
-function blocks(text: string): Declaration[][] {
-  const found: Declaration[][] = []
+function blocks(text: string): Block[] {
+  const found: Block[] = []
 
   // CSS rule bodies, in stylesheets and in <style> blocks: `selector { ... }`
   for (const m of text.matchAll(/\{([^{}]*)\}/g)) {
@@ -135,7 +138,11 @@ function blocks(text: string): Declaration[][] {
     for (const d of body.matchAll(/([a-zA-Z]+)\s*:\s*(['"`])([^'"`]+)\2/g)) {
       decls.push({ property: camelToKebab(d[1]!), value: d[3]!, line: lineAt(text, start + d.index!) })
     }
-    if (decls.length > 0) found.push(decls)
+    // The selector is the text since the previous `{`, `}` or `;`, without comments.
+    const before = text.slice(0, m.index!)
+    const from = Math.max(before.lastIndexOf('{'), before.lastIndexOf('}'), before.lastIndexOf(';')) + 1
+    const selector = before.slice(from).replace(/\/\*[\s\S]*?\*\//g, '').trim()
+    if (decls.length > 0) found.push({ selector: selector === '' ? undefined : selector, decls })
   }
 
   // style="color: #777; background: #fff"
@@ -145,7 +152,7 @@ function blocks(text: string): Declaration[][] {
     for (const d of m[2]!.matchAll(/([a-zA-Z-]+)\s*:\s*([^;]+?)\s*(?:;|$)/g)) {
       decls.push({ property: d[1]!.toLowerCase(), value: d[2]!, line: lineAt(text, start + d.index!) })
     }
-    if (decls.length > 0) found.push(decls)
+    if (decls.length > 0) found.push({ decls })
   }
   return found
 }
@@ -164,7 +171,7 @@ export function checkContrast(text: string): ContrastIssue[] {
   const issues: ContrastIssue[] = []
   const seen = new Set<string>()
 
-  for (const decls of blocks(text)) {
+  for (const { selector, decls } of blocks(text)) {
     const last = (props: string[]) => [...decls].reverse().find(d => props.includes(d.property))
     const fgDecl = last(['color'])
     const bgDecl = last(['background-color', 'background'])
@@ -192,7 +199,7 @@ export function checkContrast(text: string): ContrastIssue[] {
     const key = `${fgDecl.line}:${fgValue}:${bgValue}`
     if (seen.has(key)) continue
     seen.add(key)
-    issues.push({ line: fgDecl.line, foreground: fgValue, background: bgValue, ratio, required, isLargeText })
+    issues.push({ line: fgDecl.line, foreground: fgValue, background: bgValue, ratio, required, isLargeText, ...(selector === undefined ? {} : { selector }) })
   }
   return issues.sort((a, b) => a.line - b.line)
 }

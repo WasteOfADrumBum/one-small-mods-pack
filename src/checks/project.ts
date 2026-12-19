@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { checkContrast } from '../../mods/wcag-enforcer/hooks/contrast'
+import { decorativeClasses, selectorIsDecorative } from '../../mods/wcag-enforcer/hooks/decorative'
 import { contrastFindings, hasA11yRules, parseAxe, parseEslint } from '../../mods/wcag-enforcer/hooks/findings'
 import type { Finding as A11yFinding } from '../../mods/wcag-enforcer/hooks/findings'
 import { findViolations, explain } from '../../mods/design-guardrail/hooks/scan'
@@ -170,9 +171,22 @@ export function accessibilityGate(dir: string, config: ModspackConfig): GateResu
     if ('text' in read) texts.set(file, read.text)
   }
 
+  // Text inside aria-hidden elements (a drawn logo, an ornament) is exempt from 1.4.3.
+  const componentTexts = new Map([...texts].filter(([f]) => COMPONENT.test(f)))
+  const decorative = decorativeClasses(componentTexts)
   const contrast: Finding[] = []
-  for (const [file, text] of texts) contrast.push(...contrastFindings(checkContrast(text)).map(f => a11yFinding(file, f)))
-  checks.push({ name: 'contrast', status: contrast.length > 0 ? 'FAIL' : 'PASS', summary: `text contrast (WCAG 1.4.3) over ${texts.size} files: ${contrast.length} failure(s). Checks literal color pairs only.`, findings: contrast, required: true })
+  let exempt = 0
+  for (const [file, text] of texts) {
+    const classes = decorative.get(path.basename(file))
+    const issues = checkContrast(text).filter(issue => {
+      const skip = classes !== undefined && issue.selector !== undefined && selectorIsDecorative(issue.selector, classes)
+      if (skip) exempt++
+      return !skip
+    })
+    contrast.push(...contrastFindings(issues).map(f => a11yFinding(file, f)))
+  }
+  const exemptNote = exempt > 0 ? ` ${exempt} pair(s) skipped as decorative text inside aria-hidden elements.` : ''
+  checks.push({ name: 'contrast', status: contrast.length > 0 ? 'FAIL' : 'PASS', summary: `text contrast (WCAG 1.4.3) over ${texts.size} files: ${contrast.length} failure(s). Checks literal color pairs only.${exemptNote}`, findings: contrast, required: true })
 
   const html = files.filter(f => f.endsWith('.html'))
   if (html.length === 0) checks.push(notApplicable('axe-core', 'no HTML files'))

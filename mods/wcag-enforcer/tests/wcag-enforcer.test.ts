@@ -2,6 +2,7 @@ import { describe, expect, test } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
 import { checkContrast, contrastRatio, parseColor } from '../hooks/contrast'
+import { decorativeClasses, hiddenSpans, selectorIsDecorative } from '../hooks/decorative'
 import { hasA11yRules, parseAxe, parseEslint, report } from '../hooks/findings'
 
 describe('contrast', () => {
@@ -13,7 +14,7 @@ describe('contrast', () => {
   test('flags a low-contrast CSS rule and passes a good one', () => {
     const css = '.muted {\n  color: #999;\n  background-color: #fff;\n}\n.ok { color: #111; background: #fff; }'
     expect(checkContrast(css)).toEqual([
-      { line: 2, foreground: '#999', background: '#fff', ratio: 2.84, required: 4.5, isLargeText: false },
+      { line: 2, foreground: '#999', background: '#fff', ratio: 2.84, required: 4.5, isLargeText: false, selector: '.muted' },
     ])
   })
 
@@ -40,6 +41,47 @@ describe('contrast', () => {
     const css = ':root { --c: #8f98aa; } .chip { color: var(--c); background: color-mix(in srgb, var(--c) 14%, white); }'
     expect(checkContrast(css)).toEqual([])
     expect(checkContrast('.b { color: #fff; background: #777 url(x.png) no-repeat; }')).toHaveLength(1)
+  })
+})
+
+describe('decorative text', () => {
+  const logo = [
+    "import classes from './Panel.module.css'",
+    'export function Panel() {',
+    '  return (',
+    '    <div>',
+    '      <span className={classes.logo} aria-hidden="true">',
+    '        <span className={classes.badge}>Live</span>',
+    '        <span className={classes.word}>Wire<small>Power</small></span>',
+    '      </span>',
+    '      <span className={classes.icon} aria-hidden={true} />',
+    '      <p className={classes.word}>Shown</p>',
+    "      <p className={classes['caption']}>Caption</p>",
+    '    </div>',
+    '  )',
+    '}',
+  ].join('\n')
+
+  test('finds aria-hidden elements with their children', () => {
+    const spans = hiddenSpans(logo)
+    expect(spans).toHaveLength(2)
+    const [s, e] = spans[0]!
+    expect(logo.slice(s, e)).toContain('classes.badge')
+    expect(logo.slice(s, e).endsWith('</span>')).toBe(true)
+  })
+
+  test('a class is decorative only when every use sits inside an aria-hidden element', () => {
+    const found = decorativeClasses(new Map([['src/Panel.tsx', logo]]))
+    expect([...(found.get('Panel.module.css') ?? [])].sort()).toEqual(['badge', 'icon', 'logo'])
+  })
+
+  test('a selector is decorative when each of its parts names a decorative class', () => {
+    const classes = new Set(['logo', 'badge'])
+    expect(selectorIsDecorative('.badge', classes)).toBe(true)
+    expect(selectorIsDecorative('.logo .title', classes)).toBe(true)
+    expect(selectorIsDecorative('.badge, .title', classes)).toBe(false)
+    expect(selectorIsDecorative('.title:not(.badge)', classes)).toBe(false)
+    expect(selectorIsDecorative('.title', classes)).toBe(false)
   })
 })
 
