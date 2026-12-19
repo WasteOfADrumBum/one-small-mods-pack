@@ -15,5 +15,6 @@ paths = [
 regexes = [
   # Non-example AWS key ID written into docs/release-verification.md as the hook positive control
   # (2026-10-22); never an AWS credential. Removed from the current docs in 2.0.1.
-  '''AKIAJ7Q2M4X9B5N3R6TW''',
+  # Written with a character class so this file does not itself hold the key.
+  '''AKIAJ7Q2M4X9B5N3R6T[W]''',
 ]
