@@ -11,6 +11,7 @@ Found by running `modspack security` and `modspack privacy` against the maintain
 - Security, secrets: a tracked env file holding only plain settings (`VITE_API_URL=` in `.env.test`) is low; one with any value under a secret-like name, however short, stays high.
 - Security and hooks share one placeholder list (`isPlaceholderSecret` in `secret-scrubber`), so a value the pre-write hook lets through as an example is never reported as a confirmed secret in CI.
 - Docs: `docs/release-verification.md` no longer writes out the synthetic AWS key used as a hook positive control; this repository's `modspack.config.json` dismisses the copy left in git history, with its reason.
+- Security and privacy, build output: once the quality gate had built a Next.js app, the scan read server-only output (`.next/server`, per-build preview and encryption keys in `.next/*.json`, `*.nft.json` file-trace lists) and reported framework keys as secrets and trace hashes as card numbers. Build scans now cover only what a browser can download; server bundles, caches, manifests and trace lists are skipped (secrets in server code are still found in the source scan).
 - `init` and `uninstall` refuse to write or delete through a symbolic link anywhere on the target path (a symlinked `AGENTS.md` or `.github/` could point outside the project); the preview reports it as a conflict.
 - `init --ci`: the workflow pins actions to full commit SHAs, does not keep credentials in `.git`, caches npm and cancels superseded pull request runs.
 

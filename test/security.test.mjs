@@ -409,3 +409,23 @@ test('2.0.1 privacy: Google Drive and Sheets IDs are found; beside money words t
     p.cleanup()
   }
 })
+
+test('2.0.1 build output: server-only Next output and file-trace lists are not scanned; browser bundles are', async () => {
+  const SIGNING = 'previewModeSigningKey'
+  const p = project({
+    '.next/prerender-manifest.json': `{"preview":{"${SIGNING}":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"}}\n`,
+    '.next/server/chunks/app.js': `const t="${GH}";\n`,
+    '.next/server/app/page.js.nft.json': '{"version":1,"files":["../../4111111111111111.js"]}\n',
+    '.next/static/chunks/main.js': `var t="${GH}";\n`,
+  }, { git: true })
+  try {
+    const run = parse(await security(p.dir, '--no-history'))
+    const built = check(run, 'build-output').findings.map(f => f.path)
+    assert.deepEqual([...new Set(built)], ['.next/static/chunks/main.js'])
+    const privacy = await cli(['privacy', '--dir', p.dir, '--json'], p.dir)
+    const builtPrivacy = JSON.parse(privacy.out).gates[0].checks.find(c => c.name === 'build-output').findings
+    assert.deepEqual(builtPrivacy, [])
+  } finally {
+    p.cleanup()
+  }
+})
