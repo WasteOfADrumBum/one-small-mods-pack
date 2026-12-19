@@ -6,6 +6,12 @@ useDefault = true
 
 [allowlist]
 description = "Synthetic credentials this project uses to prove its own secret detection works"
+# The secret and privacy tests feed the scanners synthetic credentials on purpose (assembled from
+# parts where they can be). `modspack security` itself still scans these folders, as test data.
+paths = [
+  '''^test/''',
+  '''^mods/[^/]+/tests/''',
+]
 regexes = [
   # Non-example AWS key ID written into docs/release-verification.md as the hook positive control
   # (2026-10-22); never an AWS credential. Removed from the current docs in 2.0.1.
