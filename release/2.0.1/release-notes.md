@@ -13,6 +13,7 @@ there was a false positive, and one real exposure was missed. 2.0.1 fixes both.
 - **Build output:** only what a browser can download is scanned. Server bundles, Next.js manifests
   and `*.nft.json` trace lists are skipped.
 - **Contrast:** translucent and `color-mix()` backgrounds no longer fail at about 1:1.
+- **Contrast:** text inside `aria-hidden` elements, such as a drawn logo, is skipped as decorative (WCAG 1.4.3 exempts logotypes).
 - **Installer:** `init` and `uninstall` never write or delete through a symbolic link.
 - **`init --ci`:** the workflow pins actions to commit SHAs and keeps no credentials.
 

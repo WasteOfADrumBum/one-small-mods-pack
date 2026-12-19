@@ -74,6 +74,7 @@ mods/wcag-enforcer/config.example.json
 mods/wcag-enforcer/hooks/bash-writes.ts
 mods/wcag-enforcer/hooks/config.ts
 mods/wcag-enforcer/hooks/contrast.ts
+mods/wcag-enforcer/hooks/decorative.ts
 mods/wcag-enforcer/hooks/findings.ts
 mods/wcag-enforcer/hooks/hooks.json
 mods/wcag-enforcer/hooks/register.ts
