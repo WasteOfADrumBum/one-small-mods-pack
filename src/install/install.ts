@@ -11,7 +11,7 @@
 //    get one entry merged in, and uninstall removes only that entry.
 //  - Everything installed is recorded in .modspack/manifest.json.
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { BLOCK_END, BLOCK_START } from '../adapters/render'
@@ -57,6 +57,28 @@ export function readManifest(dir: string): Manifest | undefined {
 
 const readIf = (file: string) => (existsSync(file) ? readFileSync(file, 'utf8') : undefined)
 
+/**
+ * The first symbolic link on the way from the project to `rel` (the target
+ * itself included), or undefined. A symlinked AGENTS.md or .github/ could
+ * point anywhere on the disk, so init and uninstall never write or delete
+ * through one.
+ */
+export function symlinkOnPath(dir: string, rel: string): string | undefined {
+  const parts = rel.split(/[\\/]/).filter(p => p !== '' && p !== '.')
+  let current = dir
+  for (const [i, part] of parts.entries()) {
+    current = path.join(current, part)
+    let isLink = false
+    try {
+      isLink = lstatSync(current).isSymbolicLink()
+    } catch {
+      return undefined // does not exist yet: nothing below it can be a link
+    }
+    if (isLink) return parts.slice(0, i + 1).join('/')
+  }
+  return undefined
+}
+
 function blockRange(text: string): { start: number; end: number } | undefined {
   const start = text.indexOf(BLOCK_START)
   if (start < 0) return undefined
@@ -74,6 +96,8 @@ const mergeEvent: Record<string, string> = { codex: 'PreToolUse', gemini: 'Befor
 
 export function plan(dir: string, outputs: readonly Output[], manifest: Manifest | undefined): Action[] {
   return outputs.map((out): Action => {
+    const link = symlinkOnPath(dir, out.path)
+    if (link !== undefined) return { op: 'conflict', path: out.path, detail: `${link} is a symbolic link; ModsPack never writes through one, so it is left alone`, out }
     const abs = path.join(dir, out.path)
     const current = readIf(abs)
     if (out.kind === 'file') {
@@ -110,6 +134,8 @@ export function plan(dir: string, outputs: readonly Output[], manifest: Manifest
 }
 
 function write(dir: string, rel: string, text: string) {
+  const link = symlinkOnPath(dir, rel)
+  if (link !== undefined) throw new Error(`refusing to write ${rel}: ${link} is a symbolic link`)
   const abs = path.join(dir, rel)
   mkdirSync(path.dirname(abs), { recursive: true })
   writeFileSync(abs, text)
@@ -172,13 +198,20 @@ export type RemoveAction = { path: string; op: 'remove' | 'remove-block' | 'remo
 
 export function planUninstall(dir: string, manifest: Manifest): RemoveAction[] {
   const out: RemoveAction[] = []
+  const linked = (rel: string) => {
+    const link = symlinkOnPath(dir, rel)
+    if (link !== undefined) out.push({ path: rel, op: 'keep-edited', detail: `${link} is a symbolic link; left alone` })
+    return link !== undefined
+  }
   for (const [rel, info] of Object.entries(manifest.files)) {
+    if (linked(rel)) continue
     const current = readIf(path.join(dir, rel))
     if (current === undefined) out.push({ path: rel, op: 'missing', detail: 'already gone' })
     else if (sha256(current) === info.sha256) out.push({ path: rel, op: 'remove', detail: 'unmodified; will be deleted' })
     else out.push({ path: rel, op: 'keep-edited', detail: 'edited since install; kept' })
   }
   for (const [rel, info] of Object.entries(manifest.blocks)) {
+    if (linked(rel)) continue
     const current = readIf(path.join(dir, rel))
     const range = current === undefined ? undefined : blockRange(current)
     if (current === undefined || range === undefined) out.push({ path: rel, op: 'missing', detail: 'block already gone' })
@@ -186,6 +219,7 @@ export function planUninstall(dir: string, manifest: Manifest): RemoveAction[] {
     else out.push({ path: rel, op: 'keep-edited', detail: 'block edited since install; kept' })
   }
   for (const rel of Object.keys(manifest.merges)) {
+    if (linked(rel)) continue
     const current = readIf(path.join(dir, rel))
     if (current === undefined) out.push({ path: rel, op: 'missing', detail: 'file already gone' })
     else out.push({ path: rel, op: 'remove-hook', detail: 'ModsPack hook entry will be removed; other entries kept' })
@@ -206,6 +240,8 @@ export function applyUninstall(dir: string, manifest: Manifest, actions: readonl
     }
   }
   for (const action of actions) {
+    // Re-checked here, not only in the plan: the tree can change between preview and --yes.
+    if (action.op !== 'keep-edited' && action.op !== 'missing' && symlinkOnPath(dir, action.path) !== undefined) continue
     const abs = path.join(dir, action.path)
     if (action.op === 'remove') {
       rmSync(abs, { force: true })

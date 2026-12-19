@@ -1,6 +1,6 @@
 {
   "name": "privacy-guard",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Before a Write or Edit, checks the content Claude adds for real-looking personal and health data (SSNs, payment cards, IBANs, medical record numbers, named people beside diagnoses) and blocks high-severity values, with notes for the rest. Known test values pass.",
   "author": {
     "name": "Joshua Small"

@@ -19,6 +19,7 @@ export type PrivacyKind =
   | 'health-insurance-id'
   | 'phi-record'
   | 'sensitive-record'
+  | 'cloud-file-id'
 
 export type PrivacySeverity = 'critical' | 'high' | 'medium' | 'low' | 'info'
 export type PrivacyConfidence = 'confirmed' | 'likely' | 'possible'
@@ -109,6 +110,16 @@ const ibanValid = (iban: string) => {
 
 const ssnValid = (area: string, group: string, serial: string) =>
   area !== '000' && area !== '666' && !area.startsWith('9') && group !== '00' && serial !== '0000'
+
+// Google Drive, Docs and Sheets file and folder IDs: in a link, or beside a
+// label like sheetId or brainFolderId. An ID names one private document, and
+// anyone it is shared with by link can open it from the ID alone.
+const DRIVE_URL =
+  /\b(?:docs\.google\.com\/(?:spreadsheets|document|presentation|forms|drawings)\/(?:u\/\d+\/)?d\/(?:e\/)?|drive\.google\.com\/(?:file\/(?:u\/\d+\/)?d\/|drive\/(?:u\/\d+\/)?folders\/|open\?id=))([A-Za-z0-9_-]{25,})/g
+const DRIVE_LABEL = /\b([A-Za-z]*(?:sheet|spreadsheet|folder|file|doc|document|drive)[_-]?id)["']?\s*[:=]\s*["'`]([A-Za-z0-9_-]{25,})["'`]/gi
+// Money, health or identity words near the ID make the document itself sensitive.
+const SENSITIVE_DOC = /financ|budget|bank|p&l|\bpnl\b|tax|salary|payroll|invoice|medical|health|insurance|passport|ssn/i
+const EXAMPLE_ID = /example|sample|placeholder|your[_-]?|x{6,}|abc{3,}|0{10,}/i
 
 const STEP_DOWN: Record<PrivacySeverity, PrivacySeverity> = { critical: 'high', high: 'medium', medium: 'low', low: 'info', info: 'info' }
 
@@ -227,6 +238,28 @@ export function findPrivacy(text: string, options: PrivacyOptions = {}): Privacy
     for (const match of line.matchAll(INSURANCE)) {
       if (!/\d/.test(match[2] ?? '')) continue
       add({ kind: 'health-insurance-id', category: 'phi', severity: 'medium', confidence: 'possible', value: match[2] ?? '', synthetic: false, reason: `labelled ${(match[1] ?? '').toLowerCase()}` })
+    }
+
+    const driveIds = new Map<string, string>()
+    for (const match of line.matchAll(DRIVE_URL)) driveIds.set(match[1] ?? '', 'link')
+    for (const match of line.matchAll(DRIVE_LABEL)) driveIds.set(match[2] ?? '', match[1] ?? 'id')
+    for (const [value, label] of driveIds) {
+      if (value === '') continue
+      const example = EXAMPLE_ID.test(value)
+      // The ID's own line, or a comment directly above it that describes it.
+      const above = lines[index - 1] ?? ''
+      const sensitive = SENSITIVE_DOC.test(line) || (/^\s*(\/\/|#|\/?\*)/.test(above) && SENSITIVE_DOC.test(above))
+      add({
+        kind: 'cloud-file-id',
+        category: 'pii',
+        severity: example ? 'info' : sensitive ? 'high' : 'medium',
+        confidence: example ? 'possible' : 'likely',
+        value,
+        synthetic: example,
+        reason: example
+          ? 'a placeholder Google Drive ID'
+          : `a Google Drive file or folder ID (${label})${sensitive ? ' beside money, health or identity words' : ''}; it names one private document, and anyone it is shared with by link can open it. Keep it in an environment variable or server config`,
+      })
     }
 
     // A name beside health information (or sensitive attributes) is a record about a person.

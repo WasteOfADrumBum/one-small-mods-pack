@@ -66,13 +66,28 @@ export function sourceFiles(dir: string, exclude: readonly string[] = []): FileL
   return { files: out, truncated: out.length >= MAX_FILES, source: 'walk' }
 }
 
-/** Files in build output folders that exist (dist, build, out, .next, public ...). */
+// Build output that is never served to a browser: server bundles, caches, framework manifests
+// (Next writes per-build random preview and encryption keys there) and Node file-trace lists
+// (*.nft.json, file paths and hashes that read like card numbers). Secrets in server code are
+// already found in the source scan; the build scan is about what the public can download.
+export const SERVER_ONLY_BUILD = [
+  '.next/cache/**',
+  '.next/server/**',
+  '.next/*.json',
+  '.next/**/*.nft.json',
+  '*.nft.json',
+  '.vercel/output/functions/**',
+  '.output/server/**',
+  '.svelte-kit/output/server/**',
+]
+
+/** Files in build output folders that exist (dist, build, out, .next, public ...), minus server-only output. */
 export function buildFiles(dir: string, exclude: readonly string[] = []): FileList {
   const out: string[] = []
   for (const buildDir of BUILD_DIRS) {
     const full = path.join(dir, buildDir)
     if (!existsSync(full) || !statSync(full).isDirectory()) continue
-    walk(full, dir, out, [...exclude, '.next/cache/**', 'node_modules/**'])
+    walk(full, dir, out, [...exclude, ...SERVER_ONLY_BUILD, 'node_modules/**'])
   }
   return { files: out, truncated: out.length >= MAX_FILES, source: 'walk' }
 }

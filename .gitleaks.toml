@@ -1,0 +1,20 @@
+# gitleaks settings: the default rules, plus an allowlist for values that are synthetic by design.
+title = "one-small-mods-pack"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Synthetic credentials this project uses to prove its own secret detection works"
+# The secret and privacy tests feed the scanners synthetic credentials on purpose (assembled from
+# parts where they can be). `modspack security` itself still scans these folders, as test data.
+paths = [
+  '''^test/''',
+  '''^mods/[^/]+/tests/''',
+]
+regexes = [
+  # Non-example AWS key ID written into docs/release-verification.md as the hook positive control
+  # (2026-10-22); never an AWS credential. Removed from the current docs in 2.0.1.
+  # Written with a character class so this file does not itself hold the key.
+  '''AKIAJ7Q2M4X9B5N3R6T[W]''',
+]

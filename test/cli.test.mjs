@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync } from 'node:fs'
+import { existsSync, lstatSync, readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, symlinkSync } from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -539,5 +539,25 @@ test('the CLI binary: --help, exit codes and stdin work end to end', async () =>
     assert.equal(code, 2)
   } finally {
     p.cleanup()
+  }
+})
+
+test('2.0.1 init and uninstall never write or delete through a symbolic link', async () => {
+  const outside = project({ 'AGENTS.md': '# not this project\n' })
+  const p = project({ 'README.md': '# x\n' }, { git: true })
+  try {
+    symlinkSync(path.join(outside.dir, 'AGENTS.md'), path.join(p.dir, 'AGENTS.md'))
+    const preview = await cli(['init', '--platform', 'codex'], p.dir)
+    assert.match(preview.out, /AGENTS\.md.*symbolic link/)
+    const run = await cli(['init', '--platform', 'codex', '--yes'], p.dir)
+    assert.equal(readFileSync(path.join(outside.dir, 'AGENTS.md'), 'utf8'), '# not this project\n', 'the link target is untouched')
+    assert.ok(lstatSync(path.join(p.dir, 'AGENTS.md')).isSymbolicLink())
+    const removed = await cli(['uninstall', '--yes'], p.dir)
+    assert.ok(removed.code === 0 || removed.code === 1, removed.err)
+    assert.equal(readFileSync(path.join(outside.dir, 'AGENTS.md'), 'utf8'), '# not this project\n')
+    assert.ok(run.code !== 3, run.err)
+  } finally {
+    p.cleanup()
+    outside.cleanup()
   }
 })

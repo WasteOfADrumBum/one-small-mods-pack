@@ -1,6 +1,6 @@
 {
   "name": "one-small-modspack",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "AI development agents, Agent Skills, quality and security guards, and release gates for Claude Code, OpenAI Codex, GitHub Copilot and Gemini CLI, with a deterministic CLI for CI.",
   "license": "MIT",
   "author": "Joshua Small",

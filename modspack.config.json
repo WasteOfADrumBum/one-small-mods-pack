@@ -23,5 +23,19 @@
       "accessibility",
       "package"
     ]
+  },
+  "security": {
+    "accepted": [
+      {
+        "fingerprint": "3d277cf5d6fbf6b8",
+        "kind": "false-positive",
+        "reason": "Synthetic AKIA positive-control key written into docs/release-verification.md during the 2026-10-22 hook verification. It was never an AWS credential; 2.0.1 removed it from the current docs, and this entry silences the copy left in git history."
+      },
+      {
+        "fingerprint": "c4c4939ab886442c",
+        "kind": "false-positive",
+        "reason": "The same synthetic key, written out once in .gitleaks.toml on the 2.0.1 pull request branch before the allowlist switched to a character class. Only that branch's history holds it."
+      }
+    ]
   }
 }
