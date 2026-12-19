@@ -74,9 +74,9 @@ const luminance = ([r, g, b]: Rgba) => {
   return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
 }
 
-/** The WCAG contrast ratio of a text color on a background (a translucent background sits on white). */
-export function contrastRatio(foreground: Rgba, background: Rgba): number {
-  const bg = background[3] < 1 ? over(background, NAMED.white!) : background
+/** The WCAG contrast ratio of a text color on a background (a translucent background sits on `backdrop`, white by default). */
+export function contrastRatio(foreground: Rgba, background: Rgba, backdrop: Rgba = NAMED.white!): number {
+  const bg = background[3] < 1 ? over(background, backdrop) : background
   const fg = foreground[3] < 1 ? over(foreground, bg) : foreground
   const [hi, lo] = [luminance(fg), luminance(bg)].sort((a, b) => b - a) as [number, number]
   return (hi + 0.05) / (lo + 0.05)
@@ -93,6 +93,23 @@ function customProperties(text: string): Map<string, string> {
   const vars = new Map<string, string>()
   for (const m of text.matchAll(/(--[\w-]+)\s*:\s*([^;}{\n]+)/g)) vars.set(m[1]!, m[2]!.trim())
   return vars
+}
+
+/** Splits a value on whitespace outside parentheses: `color-mix(in srgb, red 10%, blue) border-box` is two parts. */
+function topLevelParts(value: string): string[] {
+  const parts: string[] = []
+  let depth = 0
+  let current = ''
+  for (const ch of value.trim()) {
+    if (ch === '(') depth += 1
+    if (ch === ')') depth = Math.max(0, depth - 1)
+    if (/\s/.test(ch) && depth === 0) {
+      if (current !== '') parts.push(current)
+      current = ''
+    } else current += ch
+  }
+  if (current !== '') parts.push(current)
+  return parts
 }
 
 function resolve(value: string, vars: Map<string, string>, depth = 0): string {
@@ -155,7 +172,8 @@ export function checkContrast(text: string): ContrastIssue[] {
 
     const fgValue = resolve(fgDecl.value, vars)
     // `background` may be a shorthand: take its color when it is one word.
-    const bgValue = resolve(bgDecl.value.split(/\s+(?![^(]*\))/).find(part => parseColor(resolve(part, vars)) !== undefined) ?? bgDecl.value, vars)
+    // Only top-level parts count: a color inside color-mix(), a gradient or url() is not the background.
+    const bgValue = resolve(topLevelParts(bgDecl.value).find(part => parseColor(resolve(part, vars)) !== undefined) ?? bgDecl.value, vars)
     const fg = parseColor(fgValue)
     const bg = parseColor(bgValue)
     if (fg === undefined || bg === undefined) continue
@@ -167,6 +185,9 @@ export function checkContrast(text: string): ContrastIssue[] {
     const required = isLargeText ? 3 : 4.5
     const ratio = Math.floor(contrastRatio(fg, bg) * 100) / 100
     if (ratio >= required) continue
+    // A translucent background shows whatever is behind it, which this file-level check cannot see.
+    // Report it only when it fails on a white and on a black page alike.
+    if (bg[3] < 1 && Math.floor(contrastRatio(fg, bg, NAMED.black!) * 100) / 100 >= required) continue
 
     const key = `${fgDecl.line}:${fgValue}:${bgValue}`
     if (seen.has(key)) continue

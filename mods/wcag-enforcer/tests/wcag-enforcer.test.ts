@@ -28,6 +28,19 @@ describe('contrast', () => {
     expect(checkContrast('<p style="color: #ccc; background-color: #fff">x</p>')).toHaveLength(1)
     expect(checkContrast("<p style={{ color: '#ccc', backgroundColor: '#ffffff' }}>x</p>")).toHaveLength(1)
   })
+
+  test('a translucent background is reported only when the text fails on a white and a black page alike', () => {
+    // Light text on a faint tint: fails over white, passes over a dark page, so the file alone cannot tell.
+    expect(checkContrast('.chip { color: #dcf4ff; background: rgba(67, 217, 255, 0.1); }')).toEqual([])
+    // Mid-grey on a faint tint fails either way.
+    expect(checkContrast('.chip { color: #777; background: rgba(128, 128, 128, 0.5); }')).toHaveLength(1)
+  })
+
+  test('a color inside color-mix(), a gradient or url() is not taken as the background', () => {
+    const css = ':root { --c: #8f98aa; } .chip { color: var(--c); background: color-mix(in srgb, var(--c) 14%, white); }'
+    expect(checkContrast(css)).toEqual([])
+    expect(checkContrast('.b { color: #fff; background: #777 url(x.png) no-repeat; }')).toHaveLength(1)
+  })
 })
 
 describe('findings', () => {

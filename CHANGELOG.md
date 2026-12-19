@@ -12,6 +12,7 @@ Found by running `modspack security` and `modspack privacy` against the maintain
 - Security and hooks share one placeholder list (`isPlaceholderSecret` in `secret-scrubber`), so a value the pre-write hook lets through as an example is never reported as a confirmed secret in CI.
 - Docs: `docs/release-verification.md` no longer writes out the synthetic AWS key used as a hook positive control; this repository's `modspack.config.json` dismisses the copy left in git history, with its reason.
 - Security and privacy, build output: once the quality gate had built a Next.js app, the scan read server-only output (`.next/server`, per-build preview and encryption keys in `.next/*.json`, `*.nft.json` file-trace lists) and reported framework keys as secrets and trace hashes as card numbers. Build scans now cover only what a browser can download; server bundles, caches, manifests and trace lists are skipped (secrets in server code are still found in the source scan).
+- Accessibility, contrast (`wcag-enforcer` and `modspack accessibility`): a translucent background was always laid on white, so light text on a faint tint in a dark theme failed at about 1:1. It is now reported only when it fails on a white and on a black page alike. A color inside `color-mix()`, a gradient or `url()` was split out and taken as the background (text on its own 14% tint read as 1:1); only top-level parts of `background` count now.
 - `init` and `uninstall` refuse to write or delete through a symbolic link anywhere on the target path (a symlinked `AGENTS.md` or `.github/` could point outside the project); the preview reports it as a conflict.
 - `init --ci`: the workflow pins actions to full commit SHAs, does not keep credentials in `.git`, caches npm and cancels superseded pull request runs.
 
@@ -24,7 +25,7 @@ Claude Code updates an installed plugin only when its version changes.
 - `design-guardrail` 0.1.1
 - `qa-gate` 0.1.1
 - `secret-scrubber` 0.1.2
-- `wcag-enforcer` 0.1.1
+- `wcag-enforcer` 0.1.2
 - `privacy-guard` 2.0.1
 - `modspack-agents` 2.0.0
 
