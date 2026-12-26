@@ -41,7 +41,10 @@
     "catalog/**",
     "schema/**",
     "CHANGELOG.md",
-    "docs/**"
+    "docs/**",
+    "!docs/PRODUCT.md",
+    "!docs/DESIGN.md",
+    "!docs/SECURITY.md"
   ],
   "engines": {
     "node": ">=20"
