@@ -1,4 +1,4 @@
-<!-- generated from .engineering/state.json (revision 4); edit state.json through a checkpoint, not this file -->
+<!-- generated from .engineering/state.json (revision 5); edit state.json through a checkpoint, not this file -->
 
 # one-small-mods-pack: development status
 
@@ -7,8 +7,8 @@ All values are **agent-reported**, not independently verified. Check GitHub befo
 - Milestone: ModsPack 2.0.0 on npm (latest, checked 2026-12-28); 2.0.1 prepared, unpublished
 - Active task: none recorded
 - Branch: `main`
-- Recorded commit: `fc67b28` on `main`
-- Last checkpoint: 2026-12-28T16:14:09Z by Claude Code
+- Recorded commit: `dca4835` on `main`
+- Last checkpoint: 2026-12-28T17:36:37Z by Claude Code (Claude Duet)
 
 ## Next action
 
@@ -19,6 +19,7 @@ Nothing queued for agents. Before any next version, Joshua Small sets up npm tru
 - PR #27 SECURITY.md, #28 2.0.1 manual checks recorded as deferred by the owner, #29 contrast skip for aria-hidden text, #30 checkpoint freshness (2026-12-19)
 - PR #31 (2026-12-22): TypeScript 7.1.2
 - PR #32 (2026-12-26): product, design and threat model docs plus a verify skill
+- PR #34 (2026-12-28): AI provenance adopted: agents sign commits (AI-Agent trailers), fill the PR Provenance section and append .engineering/PROVENANCE.md; advisory Provenance check added
 
 ## In progress
 
