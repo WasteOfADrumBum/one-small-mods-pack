@@ -1,26 +1,28 @@
-<!-- generated from .engineering/state.json (revision 3) -->
+<!-- generated from .engineering/state.json (revision 4) -->
 
 # Handoff: one-small-mods-pack
 
 Read this, then **verify against GitHub** (branch head, open PRs, CI) before continuing. Nothing below is independently verified.
 
-- Checkpoint: revision 3, `npm-release-failure-nov11`, 2026-11-17T02:24:38Z by cursor (grok-4.7)
+- Checkpoint: revision 4, `handoff-refresh-2026-12-28`, 2026-12-28T16:14:09Z by Claude Code (claude-opus-5-5)
 - Written by: a local edit that the agent then pushed; confirm the branch head matches
 - Uncommitted work outside this checkpoint: **none**
 
 ## Continue with
 
-Read release/README.md section "2.0.0 publish outcome (2026-11-11)". The workflow file on main already contains the confirm-step fix. Do not publish, tag, or re-dispatch publish for 2.0.0. GitHub main was 065732f when this was written; the previous checkpoint recorded 26b5ccd. Trust GitHub if they differ.
+Trust GitHub over this file. Context docs: docs/PRODUCT.md, docs/DESIGN.md, docs/SECURITY.md (threat model), .claude/skills/verify/SKILL.md. Read release/README.md before anything release related. Do not publish, tag or dispatch publish.
 
 ## Unfinished
 
-- Owner: trusted publisher for release.yml and environment npm-publish, then remove the one-day NPM_TOKEN, before the next version. This session cannot read secrets, so that setup is unverified.
-- Manual acceptance rows remain DEFERRED-BY-OWNER. Do not call the package accessibility-verified.
-- Codex interactive trust, Copilot and Gemini signed-in runtime remain unverified.
+- Owner: npm trusted publisher for release.yml and environment npm-publish, then delete NPM_TOKEN from that environment
+- Owner: publish 2.0.1 when ready (agents never publish)
+- Owner: Protect main ruleset (none on this repo, checked 2026-12-28)
+- Manual acceptance rows stay DEFERRED-BY-OWNER; do not call the package accessibility-verified
+- Codex, Copilot and Gemini CLI live enforcement still unverified (ROADMAP R2, needs his signed-in accounts)
 
 ## Blockers
 
-- Next npm publish needs an owner-side trusted publisher or a fresh publish token. An interactive npm one-time password cannot be completed in Actions (EOTP on attempt 2).
+- npm publish needs the owner's trusted publisher or token
 
 ## Decisions
 
@@ -38,5 +40,6 @@ Read release/README.md section "2.0.0 publish outcome (2026-11-11)". The workflo
 
 ## Unresolved decisions
 
-- Ship with Codex interactive trust, Copilot and Gemini runtime unverified (rows P1-P3 DEFERRED-BY-OWNER) or test them first.
-- Plugin icon artwork before any plugin directory submission (ROADMAP.md R1).
+- Ship with Codex, Copilot and Gemini runtime unverified (rows P1 to P3 deferred by owner) or test them first
+- Plugin icon artwork before any plugin directory submission (ROADMAP R1)
+- Manual mod typecheck: accept permanently or add a CI path (ROADMAP R4)

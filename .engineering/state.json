@@ -1,31 +1,27 @@
 {
   "stateVersion": 1,
-  "revision": 3,
-  "checkpointId": "npm-release-failure-nov11",
+  "revision": 4,
+  "checkpointId": "handoff-refresh-2026-12-28",
   "projectId": "one-small-mods-pack",
   "repository": "https://github.com/WasteOfADrumBum/one-small-mods-pack",
   "hub": "https://github.com/WasteOfADrumBum/one-small-engineering",
   "recorded": {
     "branch": "main",
-    "commit": "065732f3d9b1810483224a4dbe09749e1f8ea1df",
-    "recordedAt": "2026-11-17T02:24:38Z"
+    "commit": "fc67b281f5caf1256804f1043dcb6d33f2a5daae",
+    "recordedAt": "2026-12-28T16:14:09Z"
   },
   "development": {
-    "milestone": "ModsPack after the 2.0.0 npm publish",
-    "activeTask": {
-      "id": "npm-release-failure-nov11",
-      "title": "Explain the 2026-11-11 Release (npm) failure"
-    },
-    "workingBranch": "cursor/npm-release-failure-fd13",
+    "milestone": "ModsPack 2.0.0 on npm (latest, checked 2026-12-28); 2.0.1 prepared, unpublished",
+    "activeTask": null,
+    "workingBranch": "main",
     "activePr": null,
     "lastCompleted": [
-      "Investigated the 2026-11-11 Release (npm) run. Attempt 3 uploaded one-small-modspack@2.0.0 with provenance; the confirm step then failed after about 60 seconds. The registry shows 2.0.0 at 2026-11-11T10:35:01Z. main already waits five minutes and warns (6926801). This change does not edit the workflow.",
-      "Attempts 1 and 2 of that run failed on npm auth: empty NODE_AUTH_TOKEN (ENEEDAUTH), then a token that required an interactive one-time password (EOTP).",
-      "Public registry: latest is 2.0.0, with provenance for release.yml at 03ab44a. A 0.0.0-stage placeholder is also listed.",
-      "GitHub main at this checkpoint is 065732f, ahead of the previous record 26b5ccd. No open pull requests. CI and Checkpoint contract succeeded on 065732f."
+      "PR #27 SECURITY.md, #28 2.0.1 manual checks recorded as deferred by the owner, #29 contrast skip for aria-hidden text, #30 checkpoint freshness (2026-12-19)",
+      "PR #31 (2026-12-22): TypeScript 7.1.2",
+      "PR #32 (2026-12-26): product, design and threat model docs plus a verify skill"
     ],
     "inProgress": [],
-    "nextAction": "Owner, before the next version: add an npm trusted publisher for release.yml and the npm-publish environment (allow npm publish), then delete that environment NPM_TOKEN and revoke the token. Do not dispatch publish for 2.0.0; it is already on the registry. The red run is the old 60-second confirm step; main already warns after five minutes (6926801)."
+    "nextAction": "Nothing queued for agents. Before any next version, Joshua Small sets up npm trusted publishing and removes the old token."
   },
   "decisions": {
     "made": [
@@ -71,8 +67,9 @@
       "Do not mark manual or platform checks passed without a person running them."
     ],
     "unresolved": [
-      "Ship with Codex interactive trust, Copilot and Gemini runtime unverified (rows P1-P3 DEFERRED-BY-OWNER) or test them first.",
-      "Plugin icon artwork before any plugin directory submission (ROADMAP.md R1)."
+      "Ship with Codex, Copilot and Gemini runtime unverified (rows P1 to P3 deferred by owner) or test them first",
+      "Plugin icon artwork before any plugin directory submission (ROADMAP R1)",
+      "Manual mod typecheck: accept permanently or add a CI path (ROADMAP R4)"
     ]
   },
   "verification": {
@@ -96,19 +93,21 @@
   },
   "handoff": {
     "lastAgent": {
-      "tool": "cursor",
-      "model": "grok-4.7"
+      "tool": "Claude Code",
+      "model": "claude-opus-5-5"
     },
-    "checkpointedAt": "2026-11-17T02:24:38Z",
+    "checkpointedAt": "2026-12-28T16:14:09Z",
     "unfinished": [
-      "Owner: trusted publisher for release.yml and environment npm-publish, then remove the one-day NPM_TOKEN, before the next version. This session cannot read secrets, so that setup is unverified.",
-      "Manual acceptance rows remain DEFERRED-BY-OWNER. Do not call the package accessibility-verified.",
-      "Codex interactive trust, Copilot and Gemini signed-in runtime remain unverified."
+      "Owner: npm trusted publisher for release.yml and environment npm-publish, then delete NPM_TOKEN from that environment",
+      "Owner: publish 2.0.1 when ready (agents never publish)",
+      "Owner: Protect main ruleset (none on this repo, checked 2026-12-28)",
+      "Manual acceptance rows stay DEFERRED-BY-OWNER; do not call the package accessibility-verified",
+      "Codex, Copilot and Gemini CLI live enforcement still unverified (ROADMAP R2, needs his signed-in accounts)"
     ],
     "blockers": [
-      "Next npm publish needs an owner-side trusted publisher or a fresh publish token. An interactive npm one-time password cannot be completed in Actions (EOTP on attempt 2)."
+      "npm publish needs the owner's trusted publisher or token"
     ],
-    "continuation": "Read release/README.md section \"2.0.0 publish outcome (2026-11-11)\". The workflow file on main already contains the confirm-step fix. Do not publish, tag, or re-dispatch publish for 2.0.0. GitHub main was 065732f when this was written; the previous checkpoint recorded 26b5ccd. Trust GitHub if they differ.",
+    "continuation": "Trust GitHub over this file. Context docs: docs/PRODUCT.md, docs/DESIGN.md, docs/SECURITY.md (threat model), .claude/skills/verify/SKILL.md. Read release/README.md before anything release related. Do not publish, tag or dispatch publish.",
     "uncommittedWorkOutsideCheckpoint": "none",
     "persistedBy": "local-file"
   },

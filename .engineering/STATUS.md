@@ -1,25 +1,24 @@
-<!-- generated from .engineering/state.json (revision 3); edit state.json through a checkpoint, not this file -->
+<!-- generated from .engineering/state.json (revision 4); edit state.json through a checkpoint, not this file -->
 
 # one-small-mods-pack: development status
 
 All values are **agent-reported**, not independently verified. Check GitHub before relying on them.
 
-- Milestone: ModsPack after the 2.0.0 npm publish
-- Active task: npm-release-failure-nov11: Explain the 2026-11-11 Release (npm) failure
-- Branch: `cursor/npm-release-failure-fd13`
-- Recorded commit: `065732f` on `main`
-- Last checkpoint: 2026-11-17T02:24:38Z by cursor
+- Milestone: ModsPack 2.0.0 on npm (latest, checked 2026-12-28); 2.0.1 prepared, unpublished
+- Active task: none recorded
+- Branch: `main`
+- Recorded commit: `fc67b28` on `main`
+- Last checkpoint: 2026-12-28T16:14:09Z by Claude Code
 
 ## Next action
 
-Owner, before the next version: add an npm trusted publisher for release.yml and the npm-publish environment (allow npm publish), then delete that environment NPM_TOKEN and revoke the token. Do not dispatch publish for 2.0.0; it is already on the registry. The red run is the old 60-second confirm step; main already warns after five minutes (6926801).
+Nothing queued for agents. Before any next version, Joshua Small sets up npm trusted publishing and removes the old token.
 
 ## Completed
 
-- Investigated the 2026-11-11 Release (npm) run. Attempt 3 uploaded one-small-modspack@2.0.0 with provenance; the confirm step then failed after about 60 seconds. The registry shows 2.0.0 at 2026-11-11T10:35:01Z. main already waits five minutes and warns (6926801). This change does not edit the workflow.
-- Attempts 1 and 2 of that run failed on npm auth: empty NODE_AUTH_TOKEN (ENEEDAUTH), then a token that required an interactive one-time password (EOTP).
-- Public registry: latest is 2.0.0, with provenance for release.yml at 03ab44a. A 0.0.0-stage placeholder is also listed.
-- GitHub main at this checkpoint is 065732f, ahead of the previous record 26b5ccd. No open pull requests. CI and Checkpoint contract succeeded on 065732f.
+- PR #27 SECURITY.md, #28 2.0.1 manual checks recorded as deferred by the owner, #29 contrast skip for aria-hidden text, #30 checkpoint freshness (2026-12-19)
+- PR #31 (2026-12-22): TypeScript 7.1.2
+- PR #32 (2026-12-26): product, design and threat model docs plus a verify skill
 
 ## In progress
 
