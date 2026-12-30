@@ -1,4 +1,4 @@
-<!-- generated from .engineering/state.json (revision 5); edit state.json through a checkpoint, not this file -->
+<!-- generated from .engineering/state.json (revision 6); edit state.json through a checkpoint, not this file -->
 
 # one-small-mods-pack: development status
 
@@ -6,9 +6,9 @@ All values are **agent-reported**, not independently verified. Check GitHub befo
 
 - Milestone: ModsPack 2.0.0 on npm (latest, checked 2026-12-28); 2.0.1 prepared, unpublished
 - Active task: none recorded
-- Branch: `main`
-- Recorded commit: `dca4835` on `main`
-- Last checkpoint: 2026-12-28T17:36:37Z by Claude Code (Claude Duet)
+- Branch: `claude/prevention`
+- Recorded commit: `f9155a7` on `claude/prevention`
+- Last checkpoint: 2026-12-30T18:14:48Z by Claude Code (Claude Duet)
 
 ## Next action
 
@@ -20,6 +20,7 @@ Nothing queued for agents. Before any next version, Joshua Small sets up npm tru
 - PR #31 (2026-12-22): TypeScript 7.1.2
 - PR #32 (2026-12-26): product, design and threat model docs plus a verify skill
 - PR #34 (2026-12-28): AI provenance adopted: agents sign commits (AI-Agent trailers), fill the PR Provenance section and append .engineering/PROVENANCE.md; advisory Provenance check added
+- PR #35 (2026-12-30): Dependabot auto-merge for non-major updates once required checks pass;CodeQL scanning (JavaScript/TypeScript and workflows) (One Small Engineering docs/pr-watch.md)
 
 ## In progress
 

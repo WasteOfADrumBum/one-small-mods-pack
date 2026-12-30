@@ -1,10 +1,10 @@
-<!-- generated from .engineering/state.json (revision 5) -->
+<!-- generated from .engineering/state.json (revision 6) -->
 
 # Handoff: one-small-mods-pack
 
 Read this, then **verify against GitHub** (branch head, open PRs, CI) before continuing. Nothing below is independently verified.
 
-- Checkpoint: revision 5, `provenance-2026-12-28`, 2026-12-28T17:36:37Z by Claude Code (Claude Duet)
+- Checkpoint: revision 6, `prevention-2026-12-30`, 2026-12-30T18:14:48Z by Claude Code (Claude Duet)
 - Written by: a local edit that the agent then pushed; confirm the branch head matches
 - Uncommitted work outside this checkpoint: **none**
 
